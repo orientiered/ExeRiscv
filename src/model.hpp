@@ -19,7 +19,7 @@ constexpr inline uint32_t INSTR_SIZE = sizeof(Instr);
 constexpr inline int ILLEGAL_INSTR = -1;
 constexpr inline int HALT_CODE = -2;
 
-constexpr inline bool ASAN = true; 
+constexpr inline bool ASAN = false; 
 
 class InterpreterState {
 public:
