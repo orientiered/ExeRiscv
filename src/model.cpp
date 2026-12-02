@@ -2,7 +2,7 @@
 #include "instr_decode.hpp"
 #include "read_elf.hpp"
 #include <cstring>
-#include "instructions.hpp"
+#include "isa.hpp"
 
 // ========= Dispatch table building =================
 using InstrExecuteFn = int (*)(InterpreterState&, const Instr&);
@@ -44,7 +44,7 @@ consteval DispatchTable<Is...> buildDispatch(std::tuple<Is...>) {
 // Core
 int dispatch(InterpreterState& s, const Instr& i) {
 
-    static constexpr auto kDispatch = buildDispatch(RV32IM::set{});
+    static constexpr auto kDispatch = buildDispatch(ISA::set{});
 
     const auto& slot = kDispatch.slots[DecodeOpcode(i)];
     const Handler* hs = kDispatch.flat.data() + slot.offset;

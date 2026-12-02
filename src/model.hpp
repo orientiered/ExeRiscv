@@ -90,7 +90,12 @@ template <class D>
 struct InstructionBase<D, RType> {
     static bool matches(const Instr& i_raw) {
         RType i = FromRaw<RType>(i_raw);
-        return i.opcode == D::opcode && i.funct3 == D::funct3 && i.funct7 == D::funct7;
+        if (!(i.opcode == D::opcode && i.funct3 == D::funct3 && i.funct7 == D::funct7))
+            return false;
+        if constexpr (requires { D::rs2; }) {
+            if (i.rs2 != D::rs2) return false;
+        }
+        return true;
     }
     static int execute(InterpreterState& s, const Instr& i_raw) {
         RType i = FromRaw<RType>(i_raw);
@@ -103,7 +108,15 @@ template <class D>
 struct InstructionBase<D, IType> {
     static bool matches(const Instr& i_raw) {
         IType i = FromRaw<IType>(i_raw);
-        return i.opcode == D::opcode && i.funct3 == D::funct3;
+        if (i.opcode != D::opcode || i.funct3 != D::funct3)
+            return false;
+        if constexpr (requires { D::funct7; }) {
+            if (ImmSlice(i.imm11_0, 5, 11) != D::funct7) return false;
+        }
+        if constexpr (requires { D::imm12; }) {
+            if (i.imm11_0 != D::imm12) return false;
+        }
+        return true;
     }
     static int execute(InterpreterState& s, const Instr& i_raw) {
         IType i = FromRaw<IType>(i_raw);
