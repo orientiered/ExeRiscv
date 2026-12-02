@@ -35,3 +35,51 @@ file(GLOB_RECURSE PROJ_SRC src/*.cpp)
 message("Project sources: ${PROJ_SRC}")
 
 add_executable(${EXEC_NAME} ${PROJ_SRC})
+
+# ============ SoftFloat ============
+set(SOFTFLOAT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/softfloat)
+set(SOFTFLOAT_SOURCE_DIR ${SOFTFLOAT_DIR}/source)
+set(SOFTFLOAT_BUILD_DIR ${CMAKE_CURRENT_BINARY_DIR}/softfloat)
+set(SOFTFLOAT_LIB ${SOFTFLOAT_BUILD_DIR}/softfloat.a)
+
+if(NOT EXISTS ${SOFTFLOAT_DIR}/build/Linux-x86_64-GCC/Makefile)
+  message(FATAL_ERROR
+    "SoftFloat submodule is missing. Run: git submodule update --init --recursive")
+endif()
+
+find_program(SOFTFLOAT_MAKE NAMES gmake make)
+if(NOT SOFTFLOAT_MAKE)
+  message(FATAL_ERROR "make is required to build SoftFloat")
+endif()
+
+file(MAKE_DIRECTORY ${SOFTFLOAT_BUILD_DIR})
+configure_file(
+  ${SOFTFLOAT_DIR}/build/Linux-x86_64-GCC/Makefile
+  ${SOFTFLOAT_BUILD_DIR}/Makefile
+  COPYONLY)
+configure_file(
+  ${SOFTFLOAT_DIR}/build/Linux-x86_64-GCC/platform.h
+  ${SOFTFLOAT_BUILD_DIR}/platform.h
+  COPYONLY)
+
+file(GLOB_RECURSE SOFTFLOAT_SOURCES CONFIGURE_DEPENDS
+  ${SOFTFLOAT_SOURCE_DIR}/*.c
+  ${SOFTFLOAT_SOURCE_DIR}/*.h)
+
+add_custom_command(
+  OUTPUT ${SOFTFLOAT_LIB}
+  COMMAND ${SOFTFLOAT_MAKE} -C ${SOFTFLOAT_BUILD_DIR}
+          SOURCE_DIR=${SOFTFLOAT_SOURCE_DIR}
+          SPECIALIZE_TYPE=RISCV
+  DEPENDS
+    ${SOFTFLOAT_BUILD_DIR}/Makefile
+    ${SOFTFLOAT_BUILD_DIR}/platform.h
+    ${SOFTFLOAT_SOURCES}
+  COMMENT "Building SoftFloat (RISC-V specialization)"
+  VERBATIM)
+
+add_custom_target(softfloat_build DEPENDS ${SOFTFLOAT_LIB})
+add_dependencies(${EXEC_NAME} softfloat_build)
+
+target_include_directories(${EXEC_NAME} PRIVATE ${SOFTFLOAT_SOURCE_DIR}/include)
+target_link_libraries(${EXEC_NAME} PRIVATE ${SOFTFLOAT_LIB})

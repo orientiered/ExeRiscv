@@ -8,6 +8,7 @@
 
 #include "instr_decode.hpp"
 #include "read_elf.hpp"
+#include "fp_state.hpp"
 
 constexpr inline uint32_t REG_COUNT = 32;
 constexpr inline uint32_t STACK_SIZE = 512 * 1024; // 512 kB
@@ -27,6 +28,7 @@ public:
     InterpreterState(ParsedElf &elf, int argc, const char **argv);
     // ===== State registers and memory ====
     std::array<uint32_t, REG_COUNT> regs;  
+    FpState fp;
     uint32_t pc;
     uint32_t next_pc;
     uint32_t base_addr;

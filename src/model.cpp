@@ -59,6 +59,8 @@ InterpreterState::InterpreterState(ParsedElf& elf, int argc, const char **argv )
 
     // Initializing registers
     for (auto & reg: regs) reg = 0;
+    fp.regs.fill(0);
+    fp.fcsr = 0;
 
     // Setting up entry point and base addr
     pc = elf.entry_point;

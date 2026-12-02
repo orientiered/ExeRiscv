@@ -96,6 +96,16 @@ struct INSTR_DECOMP JType {
     }
 };
 
+struct INSTR_DECOMP R4Type {
+    uint32_t opcode : 7;    // 6:0
+    uint32_t rd     : 5;    // 11:7
+    uint32_t rm     : 3;    // 14:12
+    uint32_t rs1    : 5;    // 19:15
+    uint32_t rs2    : 5;    // 24:20
+    uint32_t fmt    : 2;    // 26:25
+    uint32_t rs3    : 5;    // 31:27
+};
+
 template <typename IFormat>
 IFormat FromRaw(uint32_t instr) {
     union {

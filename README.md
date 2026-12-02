@@ -19,6 +19,13 @@ A small RV32 interpreter written in C++20. It loads a statically linked RISC-V E
 CC = riscv-none-elf-gcc
 AS = riscv-none-elf-as
 ```
+
+The SoftFloat submodule is required for RV32F:
+
+```bash
+git submodule update --init --recursive
+```
+
 ### Build
 
 ```bash
@@ -38,6 +45,8 @@ cmake --build build/asan -j
 
 `ENABLE_ASAN` adds compiler sanitizer flags. The optional interpreter-side address checks are controlled separately by the `ASAN` constant in `src/model.hpp`.
 
+SoftFloat is built automatically with its RISC-V specialization into the CMake build directory and linked into the interpreter.
+
 ### Run a single ELF
 
 ```bash
@@ -53,7 +62,7 @@ cd riscv-interpreter-task
 make test INTERPRETER="$(realpath ../build/release/interp)"
 ```
 
-`make test` builds the test programs and runs them. See `riscv-interpreter-task/README.md` for further test-suite details. The RV32F tests currently fail because the F extension is not implemented yet.
+`make test` builds the test programs and runs them. See `riscv-interpreter-task/README.md` for further test-suite details.
 
 ## 2. Architecture
 
@@ -131,6 +140,7 @@ The ELF image is copied into the beginning of `memory`; the vector is zero-initi
 class InterpreterState {
 public:
     std::array<uint32_t, REG_COUNT> regs;
+    FpState fp;
     uint32_t pc;
     uint32_t next_pc;
     uint32_t base_addr;
@@ -140,6 +150,7 @@ public:
 ```
 
 - `regs[0]` is the architectural zero register. `setReg()` ignores writes to it.
+- `fp` holds the 32 FP registers as raw binary32 bit patterns, plus `fcsr` (`fflags` and `frm`). `f0` is writable.
 - `pc` is the address of the current instruction.
 - `next_pc` is the default fall-through address and is modified by branches and jumps.
 - `base_addr` is the single virtual-to-physical translation offset.
@@ -184,6 +195,7 @@ Instruction decoding is in `src/instr_decode.hpp`. The raw instruction is a `uin
 - `BType`
 - `UType`
 - `JType`
+- `R4Type` for the fused multiply-add family
 
 `FromRaw<Format>(raw)` converts the raw word into one of these formats. `ImmSlice()` and `SignExtend()` provide immediate extraction and sign extension.
 
@@ -230,6 +242,10 @@ namespace RV32ext_M {
     using set = std::tuple<Mul, Mulh, ..., Rem, Remu>;
 }
 
+namespace RV32F {
+    using set = std::tuple<Flw, Fsw, FaddS, ..., FnmaddS>;
+}
+
 namespace RV32Zbb {
     using set = std::tuple<Andn, Orn, ..., OrcB, Rev8>;
 }
@@ -239,9 +255,13 @@ namespace RV32Zbb {
 
 ```cpp
 namespace ISA {
-    using set = CAT_TUPLE_DEF(RV32IM::set, RV32Zbb::set);
+    using set = CAT_TUPLE_DEF(
+        CAT_TUPLE_DEF(RV32IM::set, RV32F::set),
+        RV32Zbb::set);
 }
 ```
+
+RV32F lives in `src/rv32f.hpp`. It uses F-specific CRTP bases because OP-FP uses `funct3` as the rounding mode and writes to the FP register file. Arithmetic and conversions are delegated to SoftFloat through `src/fp_softfloat.hpp`; no host floating-point operations are used.
 
 Adding a new extension means:
 
@@ -322,6 +342,19 @@ The syscall number is taken from `a7`.
 - `rem`
 - `remu`
 
+### RV32F
+
+Single-precision floating point, implemented with the SoftFloat RISC-V specialization. All five RISC-V rounding modes are supported, including RMM.
+
+- Loads and stores: `flw`, `fsw`
+- Arithmetic: `fadd.s`, `fsub.s`, `fmul.s`, `fdiv.s`, `fsqrt.s`
+- Sign injection: `fsgnj.s`, `fsgnjn.s`, `fsgnjx.s`
+- Min/max: `fmin.s`, `fmax.s`
+- Comparisons: `feq.s`, `flt.s`, `fle.s`
+- Conversions: `fcvt.w.s`, `fcvt.wu.s`, `fcvt.s.w`, `fcvt.s.wu`
+- Moves and classification: `fmv.x.w`, `fmv.w.x`, `fclass.s`
+- Fused multiply-add: `fmadd.s`, `fmsub.s`, `fnmsub.s`, `fnmadd.s`
+
 ### RV32 Zbb
 
 - `andn`
@@ -347,7 +380,6 @@ All implemented extensions are always enabled. There is no per-ELF ISA filtering
 
 ### Not implemented yet
 
-- RV32F single-precision floating point
 - RV32D double-precision floating point
 - Zicsr / floating-point CSRs
 - Other bit-manipulation subsets such as Zba, Zbs, and Zbc
