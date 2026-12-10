@@ -7,10 +7,9 @@ A small RV32 interpreter written in C++20. It loads a statically linked RISC-V E
 ### Prerequisites
 
 - CMake 3.26 or newer
-- A C++20 host compiler
-- The RISC-V cross toolchain: used by the tests:
-  - `gcc-riscv64-unknown-elf` or `riscv-none-elf-gcc` (for systems without apt)
-- GNU Make for the test-suite Makefile
+- C++20 compiler
+- RISC-V cross toolchain: `gcc-riscv64-unknown-elf` or `riscv-none-elf-gcc` (for systems without apt)
+- Make 
 
 *Note*: change makefile in `riscv-interpeter-task` if your toolchain is not `gcc-riscv64-unknown-elf` 
 ```make
@@ -62,7 +61,7 @@ cd riscv-interpreter-task
 make test INTERPRETER="$(realpath ../build/release/interp)"
 ```
 
-`make test` builds the test programs and runs them. See `riscv-interpreter-task/README.md` for further test-suite details.
+`make test` builds the test programs and runs them. See `riscv-interpreter-task/README.md` for further details.
 
 ## 2. Architecture
 
@@ -185,9 +184,9 @@ if halt    -> stop with return_code
 pc = next_pc
 ```
 
-### 2.3 Instruction definitions: CRTP and tuples
+### 2.3 Instruction definitions
 
-Instruction decoding is in `src/instr_decode.hpp`. The raw instruction is a `uint32_t`, decoded through packed bitfield structs:
+Instruction decoding is in `src/instr_decode.hpp`. The raw instruction is a `uint32_t`, decoded with packed bitfield structs:
 
 - `RType`
 - `IType`
